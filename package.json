@@ -1,0 +1,21 @@
+{
+  "name": "barwise",
+  "version": "1.0.0",
+  "description": "Barwise: bar exam study app",
+  "scripts": {
+    "content": "node tools/build-content.mjs",
+    "site": "node tools/build.mjs",
+    "dev": "MOCK_GATEWAY=1 node tools/dev-server.mjs"
+  },
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

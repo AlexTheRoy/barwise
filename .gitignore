@@ -1,0 +1,6 @@
+node_modules/
+dist/
+tools/shim-react.cjs
+tools/shim-react-dom.cjs
+.vercel/
+.env*
