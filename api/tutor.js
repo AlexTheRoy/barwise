@@ -92,6 +92,8 @@ export async function POST(request) {
     let detail = "";
     try { detail = (await upstream.text()).slice(0, 400); } catch (e) { detail = ""; }
     console.error("tutor: gateway answered", upstream.status, detail);
+    // 401 and 403 mean the gateway is not set up for this model yet (for example, no credit on the team).
+    if (upstream.status === 401 || upstream.status === 403) return fail(503, "sampling_disabled");
     return fail(limited ? 429 : 502, limited ? "rate_limited" : "upstream_error");
   }
 

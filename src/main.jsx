@@ -1179,7 +1179,7 @@ function findCards(query, subjects, max) {
 function tutorProblem(e) {
   const code = e && e.code;
   if (code === "cancelled") return { message: "" };
-  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(code)) return { off: true, message: "The tutor is turned off for this page. You can allow it from the page's Permissions menu." };
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(code)) return { off: true, message: STANDALONE ? "The tutor is not switched on yet. Check back soon." : "The tutor is turned off for this page. You can allow it from the page's Permissions menu." };
   if (code === "rate_limited") return { message: "The tutor has hit a usage limit for now. Try again a little later." };
   if (code === "refused") return { message: "The tutor could not answer that one. Try asking it another way." };
   if (code === "prompt_too_large") return { message: "That was too long to send. Try a shorter question, or start a new chat." };
