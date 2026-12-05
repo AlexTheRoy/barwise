@@ -101,30 +101,52 @@ export async function POST(request) {
     return fail(limited ? 429 : 502, limited ? "rate_limited" : "upstream_error");
   }
 
-  // The gateway streams server-sent events. Pass along only the words.
+  // The gateway streams server-sent events. Pass along only the words. Nothing is sent to the
+  // visitor until the first words arrive, so a stream that carries only an error becomes a clear failure.
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
   const encoder = new TextEncoder();
+  let buffer = "", raw = "", finished = false;
+  const next = async () => {
+    // Returns the next piece of answer text, or null when the stream is over.
+    for (;;) {
+      let cut;
+      while ((cut = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, cut).trim();
+        buffer = buffer.slice(cut + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const event = JSON.parse(data);
+          if (event.error) console.error("tutor: stream error", JSON.stringify(event.error).slice(0, 300));
+          const delta = event.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta) return delta;
+        } catch (e) { /* skip a malformed event */ }
+      }
+      if (finished) return null;
+      const { done, value } = await reader.read();
+      if (done) { finished = true; buffer += "\n"; continue; }
+      const text = decoder.decode(value, { stream: true });
+      if (raw.length < 600) raw += text;
+      buffer += text;
+    }
+  };
+
+  let first = null;
+  try { first = await next(); } catch (e) { first = null; }
+  if (first === null) {
+    console.error("tutor: empty answer, stream began:", raw.slice(0, 600));
+    return fail(502, "upstream_error");
+  }
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = upstream.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
+      controller.enqueue(encoder.encode(first));
       try {
         for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let cut;
-          while ((cut = buffer.indexOf("\n")) >= 0) {
-            const line = buffer.slice(0, cut).trim();
-            buffer = buffer.slice(cut + 1);
-            if (!line.startsWith("data:")) continue;
-            const data = line.slice(5).trim();
-            if (!data || data === "[DONE]") continue;
-            try {
-              const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-              if (typeof delta === "string" && delta) controller.enqueue(encoder.encode(delta));
-            } catch (e) { /* skip a malformed event */ }
-          }
+          const piece = await next();
+          if (piece === null) break;
+          controller.enqueue(encoder.encode(piece));
         }
       } catch (e) {
         /* the visitor stopped the answer, or the connection dropped */
