@@ -4,9 +4,11 @@
 // It talks to Vercel AI Gateway using the deployment's own identity (OIDC), so there is no key to store.
 // Spend is capped by the AI Gateway budget on the project; the limits below keep any one visitor modest.
 
-const MODEL = process.env.TUTOR_MODEL || "anthropic/claude-sonnet-5";
+// The tutor asks for the first model, and falls back to the next one when the team's
+// AI Gateway plan does not include it (the free tier leaves out the larger models).
+const MODELS = [process.env.TUTOR_MODEL || "anthropic/claude-sonnet-5", process.env.TUTOR_FALLBACK_MODEL || "amazon/ergo-1.0"];
 const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
-const LIMITS = { turns: 20, perTurn: 9000, total: 30000, body: 60000, maxTokens: 900, per5min: 12, perHour: 60 };
+const LIMITS = { turns: 20, perTurn: 9000, total: 30000, body: 60000, maxTokens: 1500, per5min: 12, perHour: 60 };
 
 const SYSTEM = [
   "You are the Barwise tutor, a study partner for someone preparing for a United States bar exam through an apprenticeship instead of law school. Assume they are smart and motivated but have had no formal legal classroom training.",
@@ -76,24 +78,26 @@ export async function POST(request) {
   const token = request.headers.get("x-vercel-oidc-token") || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
   if (!token) return fail(503, "sampling_disabled");
 
-  let upstream;
-  try {
-    upstream = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, stream: true, max_tokens: LIMITS.maxTokens, messages: [{ role: "system", content: SYSTEM }, ...turns] }),
-      signal: request.signal,
-    });
-  } catch (e) {
-    return fail(502, "upstream_error");
-  }
-  if (!upstream.ok || !upstream.body) {
-    const limited = upstream.status === 429 || upstream.status === 402;
+  let upstream = null;
+  for (let k = 0; k < MODELS.length; k++) {
+    try {
+      upstream = await fetch(GATEWAY, {
+        method: "POST",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify({ model: MODELS[k], stream: true, max_tokens: LIMITS.maxTokens, messages: [{ role: "system", content: SYSTEM }, ...turns] }),
+        signal: request.signal,
+      });
+    } catch (e) {
+      return fail(502, "upstream_error");
+    }
+    if (upstream.ok && upstream.body) { console.log("tutor: answered by", MODELS[k]); break; }
     let detail = "";
-    try { detail = (await upstream.text()).slice(0, 400); } catch (e) { detail = ""; }
-    console.error("tutor: gateway answered", upstream.status, detail);
-    // 401 and 403 mean the gateway is not set up for this model yet (for example, no credit on the team).
-    if (upstream.status === 401 || upstream.status === 403) return fail(503, "sampling_disabled");
+    try { detail = (await upstream.text()).slice(0, 300); } catch (e) { detail = ""; }
+    console.error("tutor: gateway declined", MODELS[k], upstream.status, detail);
+    const noAccess = upstream.status === 401 || upstream.status === 403 || upstream.status === 404;
+    if (noAccess && k + 1 < MODELS.length) continue;
+    if (noAccess) return fail(503, "sampling_disabled");
+    const limited = upstream.status === 429 || upstream.status === 402;
     return fail(limited ? 429 : 502, limited ? "rate_limited" : "upstream_error");
   }
 

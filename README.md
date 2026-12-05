@@ -24,6 +24,7 @@ Commit the rebuilt `public/` folder. Vercel deploys whatever is in it.
 ## Settings on Vercel
 
 - `TUTOR_MODEL` (optional): the AI Gateway model the tutor uses. Defaults to the value in `api/tutor.js`.
+- `TUTOR_FALLBACK_MODEL` (optional): used when the plan does not include the first model.
 - Spend is capped by the AI Gateway budget on the project.
 
 ## Good to know
