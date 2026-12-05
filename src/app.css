@@ -48,7 +48,8 @@ body::before { background: var(--hero-bg); }
 .feature svg { flex: none; }
 .features-nav { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.5rem; }
 @media (min-width: 52rem) {
-  .features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .features { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
+  .feature { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 0.6rem; min-height: 8.5rem; }
   .features-nav { display: none; }
 }
 
