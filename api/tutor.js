@@ -89,7 +89,9 @@ export async function POST(request) {
   }
   if (!upstream.ok || !upstream.body) {
     const limited = upstream.status === 429 || upstream.status === 402;
-    console.error("tutor: gateway answered", upstream.status);
+    let detail = "";
+    try { detail = (await upstream.text()).slice(0, 400); } catch (e) { detail = ""; }
+    console.error("tutor: gateway answered", upstream.status, detail);
     return fail(limited ? 429 : 502, limited ? "rate_limited" : "upstream_error");
   }
 
