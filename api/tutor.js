@@ -8,7 +8,7 @@
 // AI Gateway plan does not include it (the free tier leaves out the larger models).
 const MODELS = [process.env.TUTOR_MODEL || "anthropic/claude-sonnet-5", process.env.TUTOR_FALLBACK_MODEL || "amazon/ergo-1.0"];
 const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
-const LIMITS = { turns: 20, perTurn: 9000, total: 30000, body: 60000, maxTokens: 1500, per5min: 12, perHour: 60 };
+const LIMITS = { turns: 20, perTurn: 9000, total: 30000, body: 60000, maxTokens: 5000, per5min: 12, perHour: 60 };
 
 const SYSTEM = [
   "You are the Barwise tutor, a study partner for someone preparing for a United States bar exam through an apprenticeship instead of law school. Assume they are smart and motivated but have had no formal legal classroom training.",
@@ -84,7 +84,9 @@ export async function POST(request) {
       upstream = await fetch(GATEWAY, {
         method: "POST",
         headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-        body: JSON.stringify({ model: MODELS[k], stream: true, max_tokens: LIMITS.maxTokens, messages: [{ role: "system", content: SYSTEM }, ...turns] }),
+        // These models think before they answer, and that thinking counts toward the limit: keep it light
+        // and leave plenty of room, or a hard question can use the whole allowance and say nothing.
+        body: JSON.stringify({ model: MODELS[k], stream: true, max_tokens: LIMITS.maxTokens, reasoning: { effort: "low" }, messages: [{ role: "system", content: SYSTEM }, ...turns] }),
         signal: request.signal,
       });
     } catch (e) {
